@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Scripts</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#faf9f7">
+<style>
+:root{--bg:#fbfaf8;--panel:#f0eeea;--text:#1f1e1c;--muted:#77736c;--line:#dedbd4;--accent:#2f6f73;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{--bg:#1a1b1b;--panel:#232525;--text:#e8e8e4;--muted:#8a8d89;--line:#333635;--accent:#6fb7b0;color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{background:var(--panel)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+aside{width:280px;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;flex-shrink:0}
+.side-top{padding:12px;display:flex;flex-direction:column;gap:8px}
+input[type=search],input[type=text],input[type=password],#title{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}
+#list{flex:1;overflow-y:auto;padding:0 8px}
+.item{padding:10px;border-radius:8px;cursor:pointer}
+.item:hover{background:var(--bg)}
+.item.on{background:var(--bg);box-shadow:inset 3px 0 var(--accent)}
+.item b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item small{color:var(--muted)}
+.side-bot{padding:12px;border-top:1px solid var(--line);display:flex;gap:6px;flex-wrap:wrap}
+.side-bot button{font-size:13px;padding:4px 10px}
+main{flex:1;display:flex;flex-direction:column;min-width:0}
+.bar{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line)}
+#title{border:none;background:none;font-size:20px;font-weight:600;padding:4px}
+#menu{display:none}
+#body{flex:1;width:100%;resize:none;border:none;outline:none;background:var(--bg);color:var(--text);font:18px/1.7 Georgia,"Times New Roman",serif;padding:20px max(16px,calc((100% - 720px)/2))}
+.foot{display:flex;gap:14px;padding:8px 14px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;align-items:center}
+.foot .sp{flex:1}
+#empty{margin:auto;text-align:center;color:var(--muted);padding:20px}
+dialog{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:12px;width:min(560px,92vw);max-height:86vh;overflow-y:auto;padding:16px}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+dialog label{display:block;margin:10px 0 4px;font-weight:600}
+dialog ol{padding-left:20px;color:var(--muted);font-size:14px}
+dialog .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.ver{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.ver small{color:var(--muted);display:block}
+@media (max-width:760px){
+ aside{position:fixed;inset:0 auto 0 0;z-index:5;width:86%;max-width:320px;transform:translateX(-100%);transition:transform .2s;padding-top:env(safe-area-inset-top,0px)}
+ body.open aside{transform:none;box-shadow:0 0 0 100vmax rgba(0,0,0,.4)}
+ #menu{display:inline-block}
+ #body{font-size:17px;padding:16px}
+}
+@media (prefers-reduced-motion:reduce){aside{transition:none}}
+</style>
+</head>
+<body>
+<aside>
+ <div class="side-top">
+  <button class="primary" id="new">+ Nouveau script</button>
+  <input type="search" id="q" placeholder="Rechercher…">
+ </div>
+ <div id="list"></div>
+ <div class="side-bot">
+  <button id="exp">Exporter</button>
+  <button id="imp">Importer</button>
+  <button id="set">Réglages</button>
+  <input type="file" id="file" accept=".json" hidden>
+ </div>
+</aside>
+<main>
+ <div class="bar">
+  <button id="menu" aria-label="Liste des scripts">☰</button>
+  <input id="title" placeholder="Titre du script" disabled>
+  <button id="ver" disabled>Versions</button>
+  <button id="del" disabled>Supprimer</button>
+ </div>
+ <div id="empty">Aucun script. Crée le premier avec « Nouveau script ».</div>
+ <textarea id="body" placeholder="Écris ton script ici…" hidden></textarea>
+ <div class="foot"><span id="wc">0 mot</span><span id="dur"></span><span class="sp"></span><span id="st"></span></div>
+</main>
+
+<dialog id="vdlg"><div style="display:flex;justify-content:space-between;align-items:center"><b>Historique des versions</b><button id="vclose">Fermer</button></div><div id="vers"></div><div class="row"><button id="snap">Sauvegarder une version maintenant</button></div></dialog>
+
+<dialog id="sdlg">
+ <b>Synchronisation entre appareils</b>
+ <ol>
+  <li>Crée un dépôt GitHub <b>privé</b> pour stocker tes scripts (avec un README).</li>
+  <li>Crée un token sur github.com/settings/personal-access-tokens/new, limité à ce seul dépôt, avec la permission « Contents : Read and write ».</li>
+  <li>Colle les deux infos ci-dessous. C’est à faire une seule fois par appareil, ou via le lien de configuration.</li>
+ </ol>
+ <label for="repo">Dépôt (utilisateur/nom)</label>
+ <input type="text" id="repo" placeholder="monpseudo/scripts-data" autocomplete="off" autocapitalize="off">
+ <label for="tok">Token</label>
+ <input type="password" id="tok" placeholder="github_pat_…" autocomplete="off">
+ <div class="row">
+  <button class="primary" id="ssave">Enregistrer et synchroniser</button>
+  <button id="slink">Copier le lien pour un autre appareil</button>
+  <button id="sout">Déconnecter cet appareil</button>
+  <button id="sclose">Fermer</button>
+ </div>
+ <p id="smsg" style="color:var(--muted);font-size:14px"></p>
+</dialog>
+
+<script>
+const $=s=>document.querySelector(s);
+const KD='ys:data', KC='ys:cfg', VER_EVERY=10*60000, MAXV=15, WPM=150;
+let D={S:{},V:{}}, cfg=null, cur=null, timer=null, busy=false, again=false, delArm=false;
+
+try{D=JSON.parse(localStorage.getItem(KD))||D}catch(e){}
+try{cfg=JSON.parse(localStorage.getItem(KC))}catch(e){}
+(function(){ // configuration par lien
+ if(location.hash.startsWith('#cfg=')){
+  try{cfg=JSON.parse(atob(location.hash.slice(5)));localStorage.setItem(KC,JSON.stringify(cfg))}catch(e){}
+  history.replaceState(null,'',location.pathname+location.search);
+ }
+})();
+
+const st=t=>{$('#st').textContent=t};
+const fmt=ts=>new Date(ts).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const words=t=>(t.trim().match(/\S+/g)||[]).length;
+const persist=()=>{try{localStorage.setItem(KD,JSON.stringify(D))}catch(e){st('Stockage local plein')}};
+const live=()=>Object.values(D.S).filter(s=>!s.deleted);
+
+function stats(){
+ const n=words($('#body').value), m=n/WPM, mm=Math.floor(m), ss=Math.round((m-mm)*60);
+ $('#wc').textContent=n+(n>1?' mots':' mot');
+ $('#dur').textContent=n?'≈ '+mm+' min '+String(ss).padStart(2,'0')+' s à voix haute':'';
+}
+function renderList(){
+ const q=$('#q').value.toLowerCase(), box=$('#list'); box.textContent='';
+ live().filter(s=>(s.title+' '+s.body).toLowerCase().includes(q)).sort((a,b)=>b.updatedAt-a.updatedAt).forEach(s=>{
+  const d=document.createElement('div'); d.className='item'+(s.id===cur?' on':'');
+  const b=document.createElement('b'); b.textContent=s.title||'Sans titre';
+  const m=document.createElement('small'); m.textContent=fmt(s.updatedAt)+' · '+words(s.body)+' mots';
+  d.append(b,m); d.onclick=()=>{openScript(s.id);document.body.classList.remove('open')}; box.append(d);
+ });
+}
+function show(on){
+ $('#body').hidden=!on; $('#empty').hidden=on;
+ ['#title','#ver','#del'].forEach(i=>$(i).disabled=!on);
+}
+function openScript(id){
+ const s=D.S[id]; if(!s||s.deleted) return;
+ cur=id; $('#title').value=s.title; $('#body').value=s.body; show(true); stats(); renderList();
+ delArm=false; $('#del').textContent='Supprimer';
+}
+function addVersion(id,label){
+ const s=D.S[id]; if(!s||!s.body.trim()) return;
+ const arr=D.V[id]=D.V[id]||[]; arr.push({ts:Date.now(),title:s.title,body:s.body,label:label||''});
+ arr.sort((a,b)=>b.ts-a.ts); D.V[id]=arr.slice(0,MAXV); s.lastVersionAt=Date.now();
+}
+function commit(label){
+ if(!cur) return; const now=Date.now(), o=D.S[cur];
+ D.S[cur]={...o,title:$('#title').value,body:$('#body').value,updatedAt:now};
+ if(label||now-(o.lastVersionAt||0)>VER_EVERY) addVersion(cur,label);
+ persist(); renderList(); st('Enregistré sur cet appareil'); stats();
+ clearTimeout(timer); timer=setTimeout(sync,2000);
+}
+function newScript(){
+ const id='s'+Date.now().toString(36), now=Date.now();
+ D.S[id]={id,title:'',body:'',created:now,updatedAt:now,lastVersionAt:0};
+ persist(); openScript(id); $('#title').focus(); clearTimeout(timer); timer=setTimeout(sync,2000);
+}
+
+/* ---------- Synchronisation via un dépôt GitHub ---------- */
+const enc=s=>{let t='';new TextEncoder().encode(s).forEach(c=>t+=String.fromCharCode(c));return btoa(t)};
+const dec=b=>new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\n/g,'')),c=>c.charCodeAt(0)));
+const api=(p,o={})=>fetch('https://api.github.com/repos/'+cfg.repo+p,{cache:'no-store',...o,headers:{Authorization:'Bearer '+cfg.token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}});
+async function gget(name){
+ const r=await api('/contents/'+name+'?t='+Date.now());
+ if(r.status===404) return {data:{},sha:null};
+ if(!r.ok) throw new Error(r.status);
+ const j=await r.json(); let c=j.content;
+ if(!c){c=(await (await api('/git/blobs/'+j.sha)).json()).content}
+ return {data:JSON.parse(dec(c)||'{}'),sha:j.sha};
+}
+async function gput(name,obj,sha){
+ const body=JSON.stringify({message:'sync',content:enc(JSON.stringify(obj)),...(sha?{sha}:{})});
+ const r=await fetch('https://api.github.com/repos/'+cfg.repo+'/contents/'+name,{method:'PUT',body,headers:{Authorization:'Bearer '+cfg.token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}});
+ if(r.status===409||r.status===422) throw 'conflict';
+ if(!r.ok) throw new Error(r.status);
+}
+function mergeS(R){for(const id in R){const l=D.S[id];if(!l||l.updatedAt<R[id].updatedAt)D.S[id]=R[id]}}
+function mergeV(R){for(const id in R){const m=new Map();[...(D.V[id]||[]),...R[id]].forEach(v=>m.set(v.ts,v));D.V[id]=[...m.values()].sort((a,b)=>b.ts-a.ts).slice(0,MAXV)}}
+const needS=(R,L)=>Object.keys(L).some(k=>!R[k]||R[k].updatedAt<L[k].updatedAt);
+const needV=(R,L)=>Object.keys(L).some(k=>L[k].some(x=>!(R[k]||[]).some(y=>y.ts===x.ts)));
+
+async function sync(){
+ if(!cfg) return; if(busy){again=true;return}
+ busy=true; st('Synchronisation…');
+ try{
+  for(let i=0;i<4;i++){
+   const a=await gget('scripts.json'), b=await gget('versions.json');
+   mergeS(a.data); mergeV(b.data);
+   try{
+    if(needS(a.data,D.S)) await gput('scripts.json',D.S,a.sha);
+    if(needV(b.data,D.V)) await gput('versions.json',D.V,b.sha);
+    break;
+   }catch(e){if(e!=='conflict'||i===3) throw e}
+  }
+  persist(); renderList();
+  const s=D.S[cur];
+  if(cur&&s&&!s.deleted&&s.body!==$('#body').value){$('#body').value=s.body;$('#title').value=s.title;stats()}
+  else if(cur&&(!s||s.deleted)){cur=null;show(false)}
+  if(!cur&&live().length) openScript(live().sort((a,b)=>b.updatedAt-a.updatedAt)[0].id);
+  st('Synchronisé ✓ '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}));
+ }catch(e){
+  st(!navigator.onLine?'Hors ligne : modifications gardées sur cet appareil':'Erreur de synchro ('+(e.message||e)+') : vérifie les réglages');
+ }
+ busy=false; if(again){again=false;sync()}
+}
+
+/* ---------- Versions, export, import ---------- */
+function showVersions(){
+ const box=$('#vers'); box.textContent=''; const v=D.V[cur]||[];
+ if(!v.length) box.textContent='Aucune version pour l’instant.';
+ v.forEach(x=>{
+  const r=document.createElement('div'); r.className='ver';
+  const t=document.createElement('div'); t.textContent=x.title||'Sans titre';
+  const sm=document.createElement('small'); sm.textContent=fmt(x.ts)+' · '+words(x.body)+' mots'+(x.label?' · '+x.label:''); t.append(sm);
+  const b=document.createElement('button'); b.textContent='Restaurer';
+  b.onclick=()=>{commit('avant restauration');$('#title').value=x.title;$('#body').value=x.body;commit();$('#vdlg').close()};
+  r.append(t,b); box.append(r);
+ });
+ $('#vdlg').showModal();
+}
+function exportAll(){
+ const blob=new Blob([JSON.stringify({exportedAt:Date.now(),...D},null,1)],{type:'application/json'});
+ const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+ a.download='scripts-backup-'+new Date().toISOString().slice(0,10)+'.json'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+async function importAll(f){
+ try{const j=JSON.parse(await f.text()); mergeS(j.S||{}); mergeV(j.V||{}); persist(); renderList(); st('Import terminé'); sync();}
+ catch(e){st('Fichier invalide')}
+}
+
+/* ---------- Événements ---------- */
+$('#new').onclick=newScript;
+$('#q').oninput=renderList;
+$('#body').oninput=()=>commit();
+$('#title').oninput=()=>commit();
+$('#ver').onclick=showVersions;
+$('#vclose').onclick=()=>$('#vdlg').close();
+$('#snap').onclick=()=>{commit('manuelle');showVersions()};
+$('#menu').onclick=()=>document.body.classList.toggle('open');
+$('#del').onclick=()=>{
+ if(!delArm){delArm=true;$('#del').textContent='Confirmer ?';setTimeout(()=>{delArm=false;$('#del').textContent='Supprimer'},4000);return}
+ D.S[cur]={...D.S[cur],title:'',body:'',deleted:true,updatedAt:Date.now()};
+ persist(); cur=null; show(false); renderList(); sync();
+};
+$('#exp').onclick=exportAll;
+$('#imp').onclick=()=>$('#file').click();
+$('#file').onchange=e=>{if(e.target.files[0])importAll(e.target.files[0]);e.target.value=''};
+$('#set').onclick=()=>{$('#repo').value=cfg?cfg.repo:'';$('#tok').value=cfg?cfg.token:'';$('#smsg').textContent='';$('#sdlg').showModal()};
+$('#sclose').onclick=()=>$('#sdlg').close();
+$('#ssave').onclick=()=>{
+ const repo=$('#repo').value.trim(), token=$('#tok').value.trim();
+ if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!token){$('#smsg').textContent='Renseigne le dépôt (utilisateur/nom) et le token.';return}
+ cfg={repo,token}; localStorage.setItem(KC,JSON.stringify(cfg)); $('#sdlg').close(); sync();
+};
+$('#slink').onclick=async()=>{
+ if(!cfg){$('#smsg').textContent='Enregistre d’abord les réglages.';return}
+ const url=location.origin+location.pathname+'#cfg='+btoa(JSON.stringify(cfg));
+ try{await navigator.clipboard.writeText(url);$('#smsg').textContent='Lien copié. Ouvre-le une fois sur l’autre appareil, et garde-le privé : il contient ton token.'}
+ catch(e){$('#smsg').textContent=url}
+};
+$('#sout').onclick=()=>{cfg=null;localStorage.removeItem(KC);$('#sdlg').close();st('Appareil déconnecté (scripts gardés en local)')};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
+addEventListener('online',sync);
+setInterval(()=>{if(!document.hidden)sync()},45000);
+
+/* ---------- Démarrage ---------- */
+renderList(); stats();
+if(live().length) openScript(live().sort((a,b)=>b.updatedAt-a.updatedAt)[0].id); else show(false);
+if(cfg) sync(); else {st('Non synchronisé'); $('#set').click();}
+</script>
+</body>
+</html>
